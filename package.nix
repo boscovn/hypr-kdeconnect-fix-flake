@@ -12,13 +12,25 @@
   wayland,
   libxkbcommon,
   libei,
+  dbus,
+  writeShellScript,
   # XDG_CURRENT_DESKTOP values the .portal file advertises itself for (its
   # UseIn= key); null keeps upstream's list (wlroots, Hyprland, sway, Wayfire,
-  # river, phosh, niri, labwc).
+  # river, phosh, niri, labwc, umbriel).
   portalUseIn ? null,
 }:
 
-stdenv.mkDerivation {
+let
+  # Nixpkgs builds dbus with --datadir=/etc so runtime services read NixOS's
+  # /etc/dbus-1/session.conf, which does not exist inside the build sandbox.
+  dbusRunSession = writeShellScript "dbus-run-session" ''
+    exec ${lib.getExe' dbus "dbus-run-session"} \
+      --dbus-daemon=${lib.getExe' dbus "dbus-daemon"} \
+      --config-file=${dbus}/share/dbus-1/session.conf \
+      "$@"
+  '';
+in
+stdenv.mkDerivation (finalAttrs: {
   pname = "hypr-kdeconnect-fix";
   inherit src version;
 
@@ -36,9 +48,16 @@ stdenv.mkDerivation {
     libei
   ];
 
-  cmakeFlags = lib.optional (portalUseIn != null) (
-    lib.cmakeFeature "HKCF_PORTAL_USE_IN" (lib.concatStringsSep ";" portalUseIn)
-  );
+  cmakeFlags =
+    lib.optional (portalUseIn != null) (
+      lib.cmakeFeature "HKCF_PORTAL_USE_IN" (lib.concatStringsSep ";" portalUseIn)
+    )
+    ++ [
+      (lib.cmakeBool "BUILD_TESTING" finalAttrs.doCheck)
+    ]
+    ++ lib.optional finalAttrs.doCheck (
+      lib.cmakeFeature "DBUS_RUN_SESSION_EXECUTABLE" "${dbusRunSession}"
+    );
 
   doCheck = true;
 
@@ -60,4 +79,4 @@ stdenv.mkDerivation {
     platforms = lib.platforms.linux;
     mainProgram = "hypr-kdeconnect-portal";
   };
-}
+})

@@ -13,14 +13,14 @@ jobs:
   update:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: cachix/install-nix-action@v31
       # Bumps both the upstream source and nixpkgs.
       - run: nix flake update
       # Pull requests opened with GITHUB_TOKEN don't trigger other workflows,
       # so check here; a failing update doesn't open a PR.
       - run: nix flake check -L
-      - uses: peter-evans/create-pull-request@v7
+      - uses: peter-evans/create-pull-request@v8
         with:
           branch: update
           title: Update flake.lock
